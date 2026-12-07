@@ -1700,5 +1700,434 @@ updateStats();
  document.addEventListener('keydown',function(e){if(e.key==='Escape')ov.classList.remove('open');});
 })();
 </script>
+
+<!-- STUDIOTOMO brush-up addition: 2-player versus layer for the memory battle
+     (pass & play + online P2P). Additive only: the CPU battle, collection,
+     save keys and all existing features are untouched.
+     Online uses PeerJS lazy-loaded from CDN only when online mode is chosen
+     (no server, host-authoritative, one-move-at-a-time sync). -->
+<style>
+.mv-entry{margin-top:13px;border:2px solid #cfe5d5;border-radius:21px;background:linear-gradient(160deg,#fffdf8,#f0faf5);padding:14px;text-align:center;box-shadow:0 5px 0 #d8e8dc}
+.mv-entry h3{margin:0 0 4px;font-size:17px;color:#694536}
+.mv-entry p{margin:0 0 10px;font-size:12.5px;color:var(--sub);line-height:1.6}
+.mv-entry-btns{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.mv-entry-btns .btn{min-width:min(240px,100%)}
+#versus .mv-setup{border:2px solid #eed6b2;border-radius:21px;background:linear-gradient(160deg,#fffdf8,#fff3de);padding:14px;box-shadow:0 5px 0 #f1dfbf;max-width:720px;margin:0 auto}
+#versus .mv-tabs{display:flex;gap:8px;margin-bottom:12px}
+#versus .mv-tabs button{flex:1;border:2px solid #eed6b2;background:#fffdf8;color:#694536;border-radius:13px;padding:11px 8px;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;min-height:48px}
+#versus .mv-tabs button[aria-pressed="true"]{background:linear-gradient(152deg,#ffe9c9,#ffd9a8);border-color:#f4a573;color:#783c25}
+#versus .mv-field{margin:0 0 10px;text-align:left}
+#versus .mv-field label{display:block;font-size:12px;font-weight:900;color:#81563e;margin-bottom:4px}
+#versus .mv-field input,#versus .mv-field select{width:100%;box-sizing:border-box;border:1.5px solid #e8d2b6;border-radius:11px;background:#fffdf8;color:var(--ink);font-size:15px;padding:10px 12px;min-height:46px;font-family:inherit}
+#versus .mv-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media(max-width:540px){#versus .mv-row{grid-template-columns:1fr}}
+#versus .mv-note{font-size:12px;color:var(--sub);line-height:1.6;margin:9px 0 0}
+#versus .mv-status{font-size:13px;font-weight:800;color:#aa623e;min-height:20px;margin:9px 0 0}
+#versus .mv-roomcode{font-size:30px;font-weight:950;letter-spacing:.22em;color:#c36b48;background:#fff9e6;border:2px dashed #e8b96f;border-radius:13px;padding:8px 10px;text-align:center;margin:6px 0}
+#versus .mv-board-wrap{max-width:760px;margin:0 auto}
+#versus .memory-grid{max-width:760px;width:min(100%,calc((100dvh - 300px)*1.01));margin:0 auto;padding:clamp(7px,1vw,13px);gap:clamp(5px,.85vw,9px);border-radius:20px;background:rgba(255,255,255,.47);border:1px solid rgba(255,255,255,.98);box-shadow:inset 0 1px 2px #fff,0 6px 20px rgba(112,103,87,.075)}
+@media(max-width:760px){#versus .memory-grid{width:100%}}
+#versus .memcard{width:100%;aspect-ratio:1.02;min-width:0;border-radius:14px;background:transparent;touch-action:manipulation}
+#versus .mem-inner{transition:transform .34s cubic-bezier(.22,.72,.28,1)}
+#versus .mem-face{border:0;box-shadow:0 2px 9px rgba(142,99,54,.14);border-radius:clamp(7px,1vw,13px);background:transparent;overflow:hidden}
+#versus .mem-face.card-back{padding:0}
+#versus .mem-face.card-back img{display:block;width:100%;height:100%;object-fit:fill;user-select:none;pointer-events:none;-webkit-user-drag:none}
+#versus .mem-face.front{padding:3px;border:1px solid #f0debe;background:rgba(255,255,255,.92);box-shadow:0 3px 9px rgba(145,112,85,.12);gap:1px;flex-direction:column;justify-content:center;display:flex;align-items:center}
+#versus .mem-face.front img{height:calc(100% - 16px);min-height:0;min-width:0;max-width:100%;object-fit:contain;flex:1;width:100%}
+#versus .mem-face.front .card-caption{display:block;white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.08;font-size:clamp(7px,.68vw,10px);max-height:2.2em;flex:none;font-weight:850;color:#765943;text-align:center}
+#versus .memcard.matched .mem-face.front{background:#e0f8e9;border-color:#74bd9b;box-shadow:0 0 10px rgba(109,195,142,.33)}
+#versus .memcard:not(.revealed):not(.matched):hover .mem-face.card-back{filter:brightness(1.055)}
+#versus .mv-scores{display:flex;gap:9px;max-width:760px;margin:0 auto 10px}
+#versus .mv-score{flex:1;border-radius:13px;background:#fffdf8;border:2px solid #eadac6;padding:9px 12px;text-align:center;transition:border-color .15s,box-shadow .15s}
+#versus .mv-score .mv-sname{font-weight:900;font-size:14px;color:#694536;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#versus .mv-score .mv-spoints{font-size:13px;color:var(--sub)}
+#versus .mv-score .mv-spoints b{font-size:24px;color:#c36b48;font-variant-numeric:tabular-nums}
+#versus .mv-score.p2 .mv-spoints b{color:#5e9daf}
+#versus .mv-score.active{border-color:#f4a573;box-shadow:0 0 0 3px rgba(244,165,115,.25)}
+#versus .mv-toolbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:7px;align-items:center;max-width:760px;margin:2px auto 10px}
+#versus .mv-toolbar>span{box-shadow:0 2px 0 #e6c7a2,inset 0 1px 1px white;border-radius:10px}
+#versus #mvStatus{background:#fff9e6;border:1px solid #ebd1a9;color:#81563e;min-height:38px;display:flex;align-items:center;padding:4px 10px}
+#versus .mv-quit-row{max-width:760px;margin:10px auto 0;text-align:center}
+@media(max-width:640px){#versus .mv-toolbar{grid-template-columns:auto 1fr auto}#versus #mvStatus{grid-column:1 / -1;grid-row:2}}
+</style>
+<script>
+(function(){
+'use strict';
+if(typeof ASSETS==='undefined'||typeof show!=='function'||typeof modal!=='function')return;
+var $m=function(id){return document.getElementById(id)};
+function mvName(el,fallback){var v=($m(el)?$m(el).value:'').trim().replace(/\s+/g,' ').slice(0,10);return v||fallback}
+var MV={mode:null,active:false,finished:false,deck:[],open:[],matched:{},turn:0,scores:[0,0],lock:false,
+ names:['プレイヤー1','プレイヤー2'],pairs:6,seconds:0,timer:null,newFound:[],coins:0,
+ myIdx:0,isHost:false,peer:null,conn:null,code:'',guestJoined:false,tabOnline:false};
+var PEER_CDN='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+var PEER_PREFIX='studiotomo-museum-vs-';
+var CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/* ---------- DOM: entry panel on the difficulty view + versus view ---------- */
+var diffSec=$m('difficulty');
+if(diffSec&&!$m('mvEntry')){
+ var entry=document.createElement('div');entry.className='mv-entry';entry.id='mvEntry';
+ entry.innerHTML='<h3>👥 2人でも あそべるよ！</h3><p>おなじ端末で こうたいしながら遊ぶ「パス＆プレイ」と、はなれた相手と遊ぶ「オンライン対戦」があるよ。そろえたら つづけて めくれるよ。</p><div class="mv-entry-btns"><button class="btn primary glass-control" id="mvOpenLocal" type="button">👥 2人対戦（パス＆プレイ）</button><button class="btn ghost glass-control" id="mvOpenOnline" type="button">🌐 オンライン対戦</button></div>';
+ diffSec.appendChild(entry);
+}
+var mainEl=document.querySelector('main.shell')||document.querySelector('main');
+if(mainEl&&!$m('versus')){
+ var sec=document.createElement('section');sec.className='view';sec.id='versus';sec.setAttribute('aria-label','絵あわせ2人対戦');
+ sec.innerHTML=
+ '<div class="section-head"><div><div class="eyebrow">2 PLAYERS MEMORY BATTLE</div><h2>🎴 絵あわせ 2人対戦</h2><p>2人で こうたいに カードを2枚 めくって、おなじ絵を そろえよう。そろえたら つづけて めくれるよ（連鎖）。</p></div><button class="back" id="mvBack" type="button" aria-label="レベル選択にもどる">もどる</button></div>'
+ +'<div class="mv-setup" id="mvSetup">'
+ + '<div class="mv-tabs"><button id="mvTabLocal" type="button" aria-pressed="true">👥 パス＆プレイ</button><button id="mvTabOnline" type="button" aria-pressed="false">🌐 オンライン</button></div>'
+ + '<div id="mvLocalPanel">'
+ +  '<div class="mv-row"><div class="mv-field"><label for="mvName1">プレイヤー1 の名前</label><input id="mvName1" type="text" value="プレイヤー1" maxlength="10"></div>'
+ +  '<div class="mv-field"><label for="mvName2">プレイヤー2 の名前</label><input id="mvName2" type="text" value="プレイヤー2" maxlength="10"></div></div>'
+ +  '<div class="mv-field"><label for="mvPairsLocal">カードの数</label><select id="mvPairsLocal"><option value="6">12枚・6組（かんたん）</option><option value="8">16枚・8組</option><option value="10">20枚・10組（たっぷり）</option></select></div>'
+ +  '<button class="btn primary block glass-control" id="mvStartLocal" type="button">対戦スタート！</button>'
+ +  '<p class="mv-note">交代のときは「つぎのひとへ」画面が出るよ。端末をわたしてから、つぎの人がボタンを押してね。</p>'
+ + '</div>'
+ + '<div id="mvOnlinePanel" hidden>'
+ +  '<div class="mv-field"><label for="mvMyName">あなたの名前</label><input id="mvMyName" type="text" value="プレイヤー" maxlength="10"></div>'
+ +  '<div class="mv-field"><label for="mvPairsOnline">カードの数（ホストが決めるよ）</label><select id="mvPairsOnline"><option value="6">12枚・6組（かんたん）</option><option value="8">16枚・8組</option><option value="10">20枚・10組（たっぷり）</option></select></div>'
+ +  '<button class="btn primary block glass-control" id="mvHostCreate" type="button">🏠 部屋をつくる（ホスト）</button>'
+ +  '<div id="mvHostArea" hidden><div class="mv-roomcode" id="mvRoomCode">----</div><p class="mv-status" id="mvHostStatus">相手の参加を待っています…</p><button class="btn primary block glass-control" id="mvHostStart" type="button" disabled>対戦スタート！（相手の参加待ち）</button></div>'
+ +  '<div class="mv-row" style="margin-top:10px"><div class="mv-field"><label for="mvJoinCode">ルームコード</label><input id="mvJoinCode" type="text" placeholder="例：ABCD" maxlength="4" style="text-transform:uppercase"></div>'
+ +  '<div class="mv-field"><label>　</label><button class="btn ghost block glass-control" id="mvGuestJoin" type="button">🚪 部屋に入る（ゲスト）</button></div></div>'
+ +  '<p class="mv-status" id="mvOnlineStatus" role="status" aria-live="polite"></p>'
+ +  '<p class="mv-note">オンライン対戦は インターネット接続が 必要だよ。つながらないときは、パス＆プレイや CPU対戦で 遊んでね。</p>'
+ + '</div>'
+ +'</div>'
+ +'<div id="mvPlay" hidden>'
+ + '<div class="mv-toolbar" aria-label="対戦情報"><span class="b-level" id="mvModeBadge">2人対戦</span><span class="battle-status" id="mvStatus" role="status" aria-live="polite"></span><span class="battle-stat">じかん <b id="mvTimer">0:00</b></span><span class="battle-stat">のこり <b id="mvRemaining">0</b>組</span></div>'
+ + '<div class="mv-scores"><div class="mv-score p1" id="mvScore1"><div class="mv-sname" id="mvP1Name">プレイヤー1</div><div class="mv-spoints"><b id="mvP1Pairs">0</b> 組</div></div>'
+ + '<div class="mv-score p2" id="mvScore2"><div class="mv-sname" id="mvP2Name">プレイヤー2</div><div class="mv-spoints"><b id="mvP2Pairs">0</b> 組</div></div></div>'
+ + '<div class="mv-board-wrap"><div id="mvGrid" class="memory-grid" aria-label="神経衰弱のカード"></div></div>'
+ + '<div class="mv-quit-row"><button class="btn secondary glass-control" id="mvQuit" type="button">対戦をやめる</button></div>'
+ +'</div>';
+ mainEl.appendChild(sec);
+}
+if(!$m('versus'))return;
+
+/* ---------- helpers ---------- */
+function mvSetStatus(t){$m('mvStatus').textContent=t||''}
+function mvOnlineStatus(t){$m('mvOnlineStatus').textContent=t||''}
+function mvShowSetup(){$m('mvSetup').hidden=false;$m('mvPlay').hidden=true}
+function mvShowPlay(){$m('mvSetup').hidden=true;$m('mvPlay').hidden=false}
+function mvSetTab(online){
+ MV.tabOnline=online;
+ $m('mvTabLocal').setAttribute('aria-pressed',String(!online));
+ $m('mvTabOnline').setAttribute('aria-pressed',String(online));
+ $m('mvLocalPanel').hidden=online;$m('mvOnlinePanel').hidden=!online;
+ mvOnlineStatus('');
+}
+function mvOpen(online){
+ mvCleanupNet();mvStopGame();
+ mvSetTab(online);mvShowSetup();show('versus');
+}
+function mvStopClock(){if(MV.timer){clearInterval(MV.timer);MV.timer=null}}
+function mvStartClock(){
+ mvStopClock();
+ MV.timer=setInterval(function(){
+  if(!MV.active||!$m('versus').classList.contains('active'))return;
+  MV.seconds++;$m('mvTimer').textContent=Math.floor(MV.seconds/60)+':'+String(MV.seconds%60).padStart(2,'0');
+ },1000);
+}
+function mvStopGame(){MV.active=false;MV.lock=false;mvStopClock()}
+function mvBuildDeck(pairs){
+ var ids=shuffle(ASSETS.map(function(a,i){return i}).filter(function(i){return ASSETS[i].d&&PLAY_CATEGORIES.has(ASSETS[i].c)}));
+ var newIds=ids.filter(function(i){return !save.found.includes(i)});
+ var knownIds=ids.filter(function(i){return save.found.includes(i)});
+ var freshCount=Math.min(pairs,Math.max(2,Math.ceil(pairs/2)),newIds.length);
+ var choices=shuffle(newIds.slice(0,freshCount).concat(shuffle(knownIds.concat(newIds.slice(freshCount))).slice(0,pairs-freshCount)));
+ return shuffle(choices.concat(choices));
+}
+
+/* ---------- game engine (shared by pass & play and online) ---------- */
+function mvStartGame(deck,pairs){
+ MV.deck=deck.slice();MV.pairs=pairs;MV.open=[];MV.matched={};MV.turn=0;MV.scores=[0,0];
+ MV.lock=false;MV.active=true;MV.finished=false;MV.seconds=0;MV.newFound=[];MV.coins=0;
+ $m('mvTimer').textContent='0:00';
+ $m('mvModeBadge').textContent=(MV.mode==='online'?'オンライン対戦':'パス＆プレイ')+' ・ '+pairs+'組';
+ $m('mvP1Name').textContent=MV.names[0];$m('mvP2Name').textContent=MV.names[1];
+ mvShowPlay();mvRenderBoard();mvSyncBoard();mvStartClock();
+ mvUpdateTurnStatus();
+ if(MV.mode==='local')mvPassScreen(true);
+ window.scrollTo(0,0);
+}
+function mvRenderBoard(){
+ var grid=$m('mvGrid');grid.replaceChildren();
+ grid.style.setProperty('--cols',MV.pairs<=8?'4':'5');
+ MV.deck.forEach(function(asset,i){
+  var button=document.createElement('button');button.className='memcard';button.type='button';
+  button.setAttribute('aria-label','ふせたカード '+(i+1));button.dataset.index=i;
+  var inner=document.createElement('span');inner.className='mem-inner';
+  var back=document.createElement('span');back.className='mem-face card-back';
+  var art=document.createElement('img');art.src=UI_ART.card;art.alt='';art.draggable=false;back.appendChild(art);
+  var front=document.createElement('span');front.className='mem-face front';
+  var im=document.createElement('img');im.src=ASSETS[asset].d;im.alt=ASSETS[asset].n;im.loading='lazy';im.decoding='async';
+  var caption=document.createElement('span');caption.className='card-caption';caption.textContent=ASSETS[asset].n;
+  front.append(im,caption);inner.append(back,front);button.appendChild(inner);
+  button.onclick=function(){mvTap(i)};
+  grid.appendChild(button);
+ });
+}
+function mvIsOpen(i){return MV.open.indexOf(i)>=0||!!MV.matched[i]}
+function mvSyncBoard(){
+ var grid=$m('mvGrid');if(!grid)return;
+ Array.prototype.forEach.call(grid.children,function(b,i){
+  b.classList.toggle('revealed',mvIsOpen(i));
+  b.classList.toggle('matched',!!MV.matched[i]);
+  b.setAttribute('aria-label',mvIsOpen(i)?ASSETS[MV.deck[i]].n:'ふせたカード '+(i+1));
+  b.disabled=!!MV.matched[i]||!MV.active||MV.lock||(MV.mode==='online'&&MV.turn!==MV.myIdx);
+ });
+ $m('mvP1Pairs').textContent=MV.scores[0];$m('mvP2Pairs').textContent=MV.scores[1];
+ $m('mvRemaining').textContent=MV.pairs-MV.scores[0]-MV.scores[1];
+ $m('mvScore1').classList.toggle('active',MV.active&&MV.turn===0);
+ $m('mvScore2').classList.toggle('active',MV.active&&MV.turn===1);
+}
+function mvTurnName(){return MV.names[MV.turn]}
+function mvUpdateTurnStatus(){
+ if(MV.mode==='online'){
+  mvSetStatus(MV.turn===MV.myIdx?'あなたの番・2枚えらぼう':mvTurnName()+' の番…まってね');
+ }else{
+  mvSetStatus(mvTurnName()+' の番・2枚えらぼう');
+ }
+}
+function mvTap(i){
+ if(!MV.active||MV.lock||mvIsOpen(i))return;
+ if(MV.mode==='online'){
+  if(MV.turn!==MV.myIdx)return;
+  mvSend({t:'flip',i:i});
+ }
+ mvApplyFlip(i);
+}
+function mvApplyFlip(i){
+ if(!MV.active||MV.lock||mvIsOpen(i))return;
+ MV.open.push(i);play('tap');mvSyncBoard();
+ if(MV.open.length<2){
+  if(MV.mode!=='online'||MV.turn===MV.myIdx)mvSetStatus('もう1枚、めくろう！');
+  return;
+ }
+ MV.lock=true;
+ var a=MV.open[0],b=MV.open[1];
+ setTimeout(function(){mvResolve(a,b)},900);
+}
+function mvRecordPair(asset){
+ var mine=MV.mode==='local'||MV.turn===MV.myIdx;
+ if(!mine)return;
+ if(recordNewIllustration(asset))MV.newFound.push(asset);
+ save.coins+=5;MV.coins+=5;persist();
+}
+function mvResolve(a,b){
+ if(!MV.active)return;
+ MV.open=[];
+ if(MV.deck[a]===MV.deck[b]){
+  MV.matched[a]=true;MV.matched[b]=true;MV.scores[MV.turn]++;
+  mvRecordPair(MV.deck[a]);play('pair');
+  MV.lock=false;mvSyncBoard();
+  if(mvCheckOver())return;
+  mvSetStatus('✨ ぴったり！ もう一度 '+mvTurnName()+' の番');
+ }else{
+  play('miss');
+  MV.turn=1-MV.turn;mvSyncBoard();
+  if(MV.mode==='local'){mvPassScreen(false)}
+  else{MV.lock=false;mvSyncBoard();mvUpdateTurnStatus()}
+ }
+}
+function mvPassScreen(isStart){
+ MV.lock=true;
+ var name=mvTurnName();
+ modal('<button class="modal-close glass-control" id="closeM" aria-label="閉じる">×</button>'
+  +'<h2>'+(isStart?'🎴 対戦スタート！':'🔄 つぎのひとへ')+'</h2>'
+  +'<p>'+(isStart?escapeText(name)+' から はじめるよ。':'つぎは '+escapeText(name)+' の番だよ。')+'端末を '+escapeText(name)+' に わたしてね。<br>カードは 全部 ふせてあるから、前の人の カードは 見えないよ。</p>'
+  +'<div class="modalbtns"><button class="btn primary glass-control" id="mvPassOk">'+escapeText(name)+' の番をはじめる</button></div>');
+ var ok=$m('mvPassOk');if(ok)ok.onclick=function(){closeModal();MV.lock=false;mvSyncBoard();mvUpdateTurnStatus()};
+ var cl=$m('closeM');if(cl)cl.onclick=function(){closeModal();MV.lock=false;mvSyncBoard();mvUpdateTurnStatus()};
+}
+function mvCheckOver(){
+ if(MV.scores[0]+MV.scores[1]<MV.pairs)return false;
+ MV.active=false;MV.finished=true;mvStopClock();mvSyncBoard();mvSetStatus('対戦終了！');
+ var s1=MV.scores[0],s2=MV.scores[1],draw=s1===s2;
+ var winner=draw?-1:(s1>s2?0:1);
+ var iWon=MV.mode==='online'&&!draw&&winner===MV.myIdx;
+ var iLost=MV.mode==='online'&&!draw&&winner!==MV.myIdx;
+ if(iWon||(MV.mode==='local'&&!draw))play('win');else if(iLost)play('miss');
+ var graphic=draw?'<div class="result-draw">ひきわけ！</div>':'<img class="result-artwork" src="'+(iLost?UI_ART.lose:UI_ART.win)+'" alt="'+(iLost?'YOU LOSE':'YOU WIN')+'">';
+ var headline=draw?'🤝 ひきわけ！':(MV.mode==='online'?(iWon?'🎉 あなたの勝ち！':'あいての勝ち！'):'🎉 '+escapeText(MV.names[winner])+' の勝ち！');
+ var record='<div class="result-numbers"><div><span>'+escapeText(MV.names[0])+'</span><strong>'+s1+'</strong><small>組</small></div><div class="result-divider">—</div><div><span>'+escapeText(MV.names[1])+'</span><strong>'+s2+'</strong><small>組</small></div></div>';
+ var summary='<div class="result-metrics"><span>'+MV.pairs+'組</span><span>対戦時間 '+Math.floor(MV.seconds/60)+':'+String(MV.seconds%60).padStart(2,'0')+'</span><span>この端末で ＋'+MV.coins+'コイン</span></div>';
+ var newList=MV.newFound.length?'<div class="v27-result-new"><strong>NEW！ 今回図鑑に加わった '+MV.newFound.length+'点</strong><details><summary>獲得イラストを見る</summary><span>'+MV.newFound.map(function(i){return escapeText(ASSETS[i].n)}).join('・')+'</span></details></div>':'';
+ var againBtn=(MV.mode==='local'||(MV.mode==='online'&&MV.isHost))?'<button class="btn primary glass-control" id="mvAgain">もう一度あそぶ</button>':'';
+ var guestNote=(MV.mode==='online'&&!MV.isHost)?'<p class="mv-note">もう一度遊ぶときは、ホストが「もう一度あそぶ」を押してね。</p>':'';
+ setTimeout(function(){
+  if(!$m('versus').classList.contains('active'))return;
+  modal('<button class="modal-close glass-control" id="closeM" aria-label="閉じる">×</button><div class="result-view '+(draw?'is-draw':iLost?'is-lose':'is-win')+'">'+graphic+'<h2 style="margin:0">'+headline+'</h2>'+record+summary+newList+guestNote+'<div class="modalbtns"><button class="btn ghost glass-control" id="mvToMenu">2人対戦メニューへ</button>'+againBtn+'</div></div>');
+  $m('modal').classList.add('result-modal');
+  var cl=$m('closeM');if(cl)cl.onclick=closeModal;
+  var tm=$m('mvToMenu');if(tm)tm.onclick=function(){closeModal();mvLeaveToMenu()};
+  var ag=$m('mvAgain');if(ag)ag.onclick=function(){closeModal();mvRematch()};
+  if(!iLost)confetti();
+ },660);
+ return true;
+}
+function mvRematch(){
+ if(MV.mode==='local'){mvStartGame(mvBuildDeck(MV.pairs),MV.pairs);return}
+ if(MV.mode==='online'&&MV.isHost&&MV.conn&&MV.guestJoined){
+  var deck=mvBuildDeck(MV.pairs);
+  mvSend({t:'start',pairs:MV.pairs,deck:deck,names:MV.names});
+  mvStartGame(deck,MV.pairs);
+ }
+}
+function mvLeaveToMenu(){
+ var wasOnline=MV.mode==='online';
+ if(wasOnline){mvSend({t:'bye'});mvCleanupNet()}
+ mvStopGame();MV.mode=wasOnline?'online':MV.mode;
+ mvSetTab(wasOnline);mvShowSetup();
+}
+
+/* ---------- local (pass & play) ---------- */
+$m('mvTabLocal').addEventListener('click',function(){mvSetTab(false)});
+$m('mvTabOnline').addEventListener('click',function(){mvSetTab(true)});
+$m('mvStartLocal').addEventListener('click',function(){
+ mvCleanupNet();
+ MV.mode='local';MV.myIdx=0;
+ MV.names=[mvName('mvName1','プレイヤー1'),mvName('mvName2','プレイヤー2')];
+ var pairs=parseInt($m('mvPairsLocal').value,10)||6;
+ mvStartGame(mvBuildDeck(pairs),pairs);
+});
+var openLocal=$m('mvOpenLocal');if(openLocal)openLocal.addEventListener('click',function(){mvOpen(false)});
+var openOnline=$m('mvOpenOnline');if(openOnline)openOnline.addEventListener('click',function(){mvOpen(true)});
+$m('mvBack').addEventListener('click',function(){
+ if(MV.active){mvQuitConfirm();return}
+ mvCleanupNet();mvStopGame();show('difficulty');
+});
+$m('mvQuit').addEventListener('click',function(){mvQuitConfirm()});
+function mvQuitConfirm(){
+ modal('<button class="modal-close glass-control" id="closeM" aria-label="閉じる">×</button><h2>対戦を終わる？</h2><p>今の対戦はここで終了します。これまで集めたイラストやコインは残ります。</p><div class="modalbtns"><button class="btn ghost glass-control" id="mvQCancel">対戦を続ける</button><button class="btn primary glass-control" id="mvQConfirm">レベル選択へ</button></div>');
+ $m('closeM').onclick=closeModal;$m('mvQCancel').onclick=closeModal;
+ $m('mvQConfirm').onclick=function(){
+  if(MV.mode==='online'){mvSend({t:'bye'});mvCleanupNet()}
+  mvStopGame();show('difficulty');
+ };
+}
+
+/* ---------- online (PeerJS, host authoritative, lazy CDN load) ---------- */
+var peerLoadPromise=null;
+function mvLoadPeer(){
+ if(window.Peer)return Promise.resolve();
+ if(peerLoadPromise)return peerLoadPromise;
+ peerLoadPromise=new Promise(function(resolve,reject){
+  var s=document.createElement('script');s.src=PEER_CDN;s.async=true;
+  var to=setTimeout(function(){cleanup();reject(new Error('timeout'))},12000);
+  function cleanup(){clearTimeout(to);s.onload=s.onerror=null}
+  s.onload=function(){cleanup();window.Peer?resolve():reject(new Error('Peer undefined'))};
+  s.onerror=function(){cleanup();reject(new Error('load failed'))};
+  document.head.appendChild(s);
+ });
+ peerLoadPromise.catch(function(){peerLoadPromise=null});
+ return peerLoadPromise;
+}
+function mvSend(obj){try{if(MV.conn&&MV.conn.open)MV.conn.send(obj)}catch(e){}}
+function mvCleanupNet(){
+ try{if(MV.conn)MV.conn.close()}catch(e){}
+ try{if(MV.peer)MV.peer.destroy()}catch(e){}
+ MV.conn=null;MV.peer=null;MV.guestJoined=false;
+ var st=$m('mvHostStart');if(st){st.disabled=true;st.textContent='対戦スタート！（相手の参加待ち）'}
+ var ha=$m('mvHostArea');if(ha)ha.hidden=true;
+ var hc=$m('mvHostCreate');if(hc)hc.disabled=false;
+ var gj=$m('mvGuestJoin');if(gj)gj.disabled=false;
+}
+function mvLoadFail(){
+ mvOnlineStatus('オンライン対戦の読み込みに失敗しました。通信環境を確認して、もう一度試してね。パス＆プレイとCPU対戦はそのまま遊べます。');
+ var hc=$m('mvHostCreate');if(hc)hc.disabled=false;
+ var gj=$m('mvGuestJoin');if(gj)gj.disabled=false;
+}
+function mvPeerGone(msg){
+ var wasFinished=MV.finished;
+ mvCleanupNet();mvStopGame();
+ if(wasFinished){toast(msg);return}
+ MV.mode='online';mvSetTab(true);mvShowSetup();show('versus');
+ mvOnlineStatus(msg+' パス＆プレイとCPU対戦はそのまま遊べます。');
+}
+function mvMakeCode(){var c='';for(var i=0;i<4;i++)c+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];return c}
+$m('mvHostCreate').addEventListener('click',function(){
+ $m('mvHostCreate').disabled=true;mvOnlineStatus('通信プログラムを読み込んでいます…');
+ mvLoadPeer().then(function(){
+  mvCleanupNet();MV.mode='online';MV.isHost=true;MV.myIdx=0;MV.finished=false;
+  MV.code=mvMakeCode();
+  MV.peer=new Peer(PEER_PREFIX+MV.code.toLowerCase());
+  MV.peer.on('open',function(){
+   $m('mvHostArea').hidden=false;
+   $m('mvRoomCode').textContent=MV.code;
+   $m('mvHostStatus').textContent='相手の参加を待っています…このコードを相手に伝えてね。';
+   mvOnlineStatus('');
+  });
+  MV.peer.on('connection',function(conn){
+   MV.conn=conn;
+   conn.on('data',function(d){mvHostOnData(d)});
+   conn.on('close',function(){if(MV.conn===conn)mvPeerGone('相手との接続が切れました。')});
+  });
+  MV.peer.on('error',function(err){
+   $m('mvHostCreate').disabled=false;
+   mvOnlineStatus('接続エラー（'+(err&&err.type?err.type:'不明')+'）。時間をおいてもう一度試してね。');
+  });
+ }).catch(mvLoadFail);
+});
+function mvHostOnData(d){
+ if(!d||typeof d!=='object')return;
+ if(d.t==='join'){
+  MV.guestJoined=true;
+  MV.names=[mvName('mvMyName','ホスト'),String(d.name||'ゲスト').slice(0,10)];
+  $m('mvHostStatus').textContent=MV.names[1]+' さんが参加したよ！';
+  var st=$m('mvHostStart');st.disabled=false;st.textContent='対戦スタート！';
+  mvSend({t:'welcome',name:MV.names[0]});
+ }else if(d.t==='flip'){
+  if(MV.active&&MV.turn===1&&typeof d.i==='number')mvApplyFlip(d.i);
+ }else if(d.t==='bye'){mvPeerGone('相手が対戦をやめました。')}
+}
+$m('mvHostStart').addEventListener('click',function(){
+ if(!MV.guestJoined||!MV.conn)return;
+ MV.pairs=parseInt($m('mvPairsOnline').value,10)||6;
+ var deck=mvBuildDeck(MV.pairs);
+ mvSend({t:'start',pairs:MV.pairs,deck:deck,names:MV.names});
+ mvStartGame(deck,MV.pairs);
+});
+$m('mvGuestJoin').addEventListener('click',function(){
+ var code=($m('mvJoinCode').value||'').trim().toUpperCase();
+ if(code.length<4){mvOnlineStatus('ルームコードを入力してね。');return}
+ $m('mvGuestJoin').disabled=true;mvOnlineStatus('通信プログラムを読み込んでいます…');
+ mvLoadPeer().then(function(){
+  mvCleanupNet();MV.mode='online';MV.isHost=false;MV.myIdx=1;MV.code=code;MV.finished=false;
+  MV.peer=new Peer();
+  var welcomed=false;
+  var joinTimeout=setTimeout(function(){
+   if(!welcomed){$m('mvGuestJoin').disabled=false;mvOnlineStatus('部屋が見つからないか、ホストから応答がありません。コードを確認してね。')}
+  },20000);
+  MV.peer.on('open',function(){
+   var conn=MV.peer.connect(PEER_PREFIX+code.toLowerCase(),{reliable:true});
+   MV.conn=conn;
+   conn.on('open',function(){conn.send({t:'join',name:mvName('mvMyName','ゲスト')});mvOnlineStatus('ホストの開始を待っています…')});
+   conn.on('data',function(d){
+    if(!d||typeof d!=='object')return;
+    if(d.t==='welcome'){welcomed=true;clearTimeout(joinTimeout)}
+    else if(d.t==='start'){
+     welcomed=true;clearTimeout(joinTimeout);
+     MV.names=[String(d.names&&d.names[0]||'ホスト').slice(0,10),mvName('mvMyName','ゲスト')];
+     mvStartGame(d.deck,d.pairs);
+    }
+    else if(d.t==='flip'){
+     if(MV.active&&MV.turn===0&&typeof d.i==='number')mvApplyFlip(d.i);
+    }
+    else if(d.t==='bye'){clearTimeout(joinTimeout);mvPeerGone('ホストが対戦をやめました。')}
+   });
+   conn.on('close',function(){if(MV.conn===conn)mvPeerGone('ホストとの接続が切れました。')});
+  });
+  MV.peer.on('error',function(err){
+   clearTimeout(joinTimeout);$m('mvGuestJoin').disabled=false;
+   mvOnlineStatus(err&&err.type==='peer-unavailable'?'そのルームコードの部屋が見つかりません。コードを確認してね。':'接続エラー（'+(err&&err.type?err.type:'不明')+'）。時間をおいてもう一度試してね。');
+  });
+ }).catch(mvLoadFail);
+});
+})();
+</script>
+
 </body>
 </html>
