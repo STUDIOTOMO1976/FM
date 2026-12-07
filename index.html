@@ -837,7 +837,7 @@ input[type="submit"]:not(.image-hotspot):not(.brand):not(.refresh-control):activ
 input[type="reset"]:not(.image-hotspot):not(.brand):not(.refresh-control):active,
 a.btn:not(.image-hotspot):not(.brand):not(.refresh-control):active,
 .btn:not(.image-hotspot):not(.brand):not(.refresh-control):active{filter:brightness(1.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 1px 0 rgba(255,255,255,.4),0 2px 6px rgba(15,35,60,.18);}
-button,button[class][class],input[type="button"],input[type="submit"],input[type="reset"],a.btn,.btn:focus-visible{outline:3px solid rgba(37,99,235,.55);outline-offset:2px;}
+button:focus-visible,button[class][class]:focus-visible,input[type="button"]:focus-visible,input[type="submit"]:focus-visible,input[type="reset"]:focus-visible,a.btn:focus-visible,.btn:focus-visible{outline:3px solid rgba(37,99,235,.55);outline-offset:2px;}
 button:not(.image-hotspot):not(.brand):not(.refresh-control):not(.iconbutton),
 button[class][class]:not(.image-hotspot):not(.brand):not(.refresh-control):not(.iconbutton),
 input[type="button"]:not(.image-hotspot):not(.brand):not(.refresh-control):not(.iconbutton),
@@ -2951,5 +2951,22 @@ $m('mvGuestJoin').addEventListener('click',function(){
 })();
 
 </script>
+
+<style id="studiotomo-button-fix-v1">
+/* Button readability fix v4: restore original colored gradients that the unify glass layer overrode (white text became unreadable). Selectors redefined by other design layers are excluded. */
+.diff-card .diff-go{background-image:linear-gradient(130deg,#ffad6d,#f57b56)!important;}
+.diff-card:nth-child(2){background-image:linear-gradient(160deg,#fffdf8,#f0faf5)!important;}
+.diff-card:nth-child(3){background-image:linear-gradient(160deg,#fffdf8,#fff0ee)!important;}
+.btn{background-image:linear-gradient(153deg,rgba(255,255,255,.78),rgba(245,252,255,.36) 53%,rgba(225,239,247,.48))!important;}
+.diff-card{background-image:linear-gradient(153deg,rgba(255,255,255,.78),rgba(245,252,255,.36) 53%,rgba(225,239,247,.48))!important;}
+.btn.primary{background-image:linear-gradient(152deg,rgba(255,248,234,.97),rgba(255,201,143,.53) 55%,rgba(255,232,216,.70))!important;}
+.btn.secondary{background-image:linear-gradient(150deg,rgba(255,255,255,.88),rgba(239,249,255,.44))!important;}
+.btn.ghost{background-image:linear-gradient(150deg,rgba(255,255,255,.88),rgba(239,249,255,.44))!important;}
+.btn.soft{background-image:linear-gradient(150deg,rgba(255,255,255,.88),rgba(239,249,255,.44))!important;}
+#difficulty .diff-card{background-image:linear-gradient(150deg,rgba(255,255,255,.74),rgba(246,242,231,.48))!important;}
+#difficulty .diff-card:nth-child(2){background-image:linear-gradient(150deg,rgba(255,255,255,.85),rgba(224,247,236,.58))!important;}
+#difficulty .diff-card:nth-child(3){background-image:linear-gradient(150deg,rgba(255,255,255,.85),rgba(253,228,222,.58))!important;}
+#difficulty .diff-card .diff-go{background-image:linear-gradient(153deg,rgba(255,255,255,.82),rgba(255,219,176,.62))!important;}
+</style>
 </body>
 </html>
